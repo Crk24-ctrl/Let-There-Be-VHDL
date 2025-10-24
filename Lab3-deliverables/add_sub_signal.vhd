@@ -1,6 +1,7 @@
+-- using sig only
 library IEEE;
 use IEEE.std_logic_1164.all;
-use IEEE.numeric_std.all;
+use IEEE.std_logic_unsigned.all;
 
 entity add_sub is
   port (
@@ -10,35 +11,52 @@ entity add_sub is
   );
 end add_sub;
 
-architecture signal_arch of add_sub is
-  signal signM, signK, signRes : std_logic;
-  signal magM, magK, magRes    : unsigned(2 downto 0);
-  signal tmp                   : unsigned(3 downto 0);
+architecture signal_version of add_sub is
+  signal signM, signK : std_logic;
+  signal magM, magK   : std_logic_vector(2 downto 0);
+  signal resSign      : std_logic;
+  signal resMag       : std_logic_vector(3 downto 0);
+  signal bigger, smaller : std_logic_vector(2 downto 0);
+  signal temp         : std_logic_vector(3 downto 0);
 begin
-  comb: process(in1, in2, signM, signK, magM, magK, magRes, signRes, tmp)
+  process(in1, in2, signM, signK, magM, magK, resSign, resMag)
   begin
-    signM <= in1(3);                  magM <= unsigned(in1(2 downto 0));
-    signK <= in2(3);                  magK <= unsigned(in2(2 downto 0));
+    signM <= in1(3);
+    signK <= in2(3);
+    magM  <= in1(2 downto 0);
+    magK  <= in2(2 downto 0);
 
-    if signM = signK then
-      tmp      <= ('0' & magM) + ('0' & magK);
-      overflow <= std_logic(tmp(3));
-      magRes   <= tmp(2 downto 0);
-      signRes  <= signM;
-    else
-      if magM > magK then
-        magRes  <= magM - magK;
-        signRes <= signM;
-      elsif magM < magK then
-        magRes  <= magK - magM;
-        signRes <= not signM;
-      else
-        magRes  <= (others => '0');
-        signRes <= '0';
+    overflow <= '0';
+    resSign  <= '0';
+    resMag   <= "0000";
+
+    if (signM = signK) then
+      -- same sign addition
+      resMag  <= ('0' & magM) + ('0' & magK);
+      resSign <= signM;
+      if resMag(3) = '1' then
+        overflow <= '1';
       end if;
-      overflow <= '0';
+
+    else
+      if (magM > magK) then
+        bigger  <= magM;
+        smaller <= magK;
+        resSign <= signM;
+      elsif (magM < magK) then
+        bigger  <= magK;
+        smaller <= magM;
+        resSign <= not signM;
+      else
+        bigger  <= "000";
+        smaller <= "000";
+        resSign <= '0';
+      end if;
+
+      temp   <= ('0' & bigger) - ('0' & smaller);
+      resMag <= temp;
     end if;
 
-    answer <= signRes & std_logic_vector(magRes);
+    answer <= resSign & resMag(2 downto 0);
   end process;
-end signal_arch;
+end signal_version;
