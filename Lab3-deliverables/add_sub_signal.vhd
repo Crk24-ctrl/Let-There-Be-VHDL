@@ -1,62 +1,52 @@
--- using sig only
+
+-- 4-bit Sign-Magnitude Adder (signals-only, single combinational process)
+-- Bit[3] = sign (0 = +, 1 = -), Bits[2..0] = magnitude
+
 library IEEE;
 use IEEE.std_logic_1164.all;
 use IEEE.std_logic_unsigned.all;
 
 entity add_sub is
   port (
-    in1, in2 : in  std_logic_vector(3 downto 0);
+    in1      : in  std_logic_vector(3 downto 0);
+    in2      : in  std_logic_vector(3 downto 0);
     answer   : out std_logic_vector(3 downto 0);
     overflow : out std_logic
   );
 end add_sub;
 
-architecture signal_version of add_sub is
-  signal signM, signK : std_logic;
-  signal magM, magK   : std_logic_vector(2 downto 0);
-  signal resSign      : std_logic;
-  signal resMag       : std_logic_vector(3 downto 0);
-  signal bigger, smaller : std_logic_vector(2 downto 0);
-  signal temp         : std_logic_vector(3 downto 0);
+architecture rtl of add_sub is
+  signal mag_sum : std_logic_vector(3 downto 0);
 begin
-  process(in1, in2, signM, signK, magM, magK, resSign, resMag)
+  process(in1, in2)
   begin
-    signM <= in1(3);
-    signK <= in2(3);
-    magM  <= in1(2 downto 0);
-    magK  <= in2(2 downto 0);
-
+    -- default values
+    answer   <= (others => '0');
     overflow <= '0';
-    resSign  <= '0';
-    resMag   <= "0000";
 
-    if (signM = signK) then
-      -- same sign addition
-      resMag  <= ('0' & magM) + ('0' & magK);
-      resSign <= signM;
-      if resMag(3) = '1' then
-        overflow <= '1';
-      end if;
+    if (in1(3) = in2(3)) then
+      -- same sign: add magnitudes
+      mag_sum <= ('0' & in1(2 downto 0)) + ('0' & in2(2 downto 0));
+      answer   <= in1(3) & mag_sum(2 downto 0);
+      overflow <= mag_sum(3);
 
     else
-      if (magM > magK) then
-        bigger  <= magM;
-        smaller <= magK;
-        resSign <= signM;
-      elsif (magM < magK) then
-        bigger  <= magK;
-        smaller <= magM;
-        resSign <= not signM;
+      -- opposite signs
+      if (in1(2 downto 0) = in2(2 downto 0)) then
+        -- equal magnitudes => +0
+        answer   <= "0000";
+        overflow <= '0';
+
+      elsif (in1(2 downto 0) > in2(2 downto 0)) then
+        -- |in1| > |in2|
+        answer   <= in1(3) & (in1(2 downto 0) - in2(2 downto 0));
+        overflow <= '0';
+
       else
-        bigger  <= "000";
-        smaller <= "000";
-        resSign <= '0';
+        -- |in2| > |in1|
+        answer   <= in2(3) & (in2(2 downto 0) - in1(2 downto 0));
+        overflow <= '0';
       end if;
-
-      temp   <= ('0' & bigger) - ('0' & smaller);
-      resMag <= temp;
     end if;
-
-    answer <= resSign & resMag(2 downto 0);
   end process;
-end signal_version;
+end rtl;
