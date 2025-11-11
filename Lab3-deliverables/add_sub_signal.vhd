@@ -1,52 +1,53 @@
-
--- 4-bit Sign-Magnitude Adder (signals-only, single combinational process)
--- Bit[3] = sign (0 = +, 1 = -), Bits[2..0] = magnitude
-
 library IEEE;
 use IEEE.std_logic_1164.all;
-use IEEE.std_logic_unsigned.all;
+use IEEE.numeric_std.all;
 
 entity add_sub is
   port (
-    in1      : in  std_logic_vector(3 downto 0);
-    in2      : in  std_logic_vector(3 downto 0);
+    in1, in2 : in  std_logic_vector(3 downto 0);
     answer   : out std_logic_vector(3 downto 0);
     overflow : out std_logic
   );
 end add_sub;
 
 architecture rtl of add_sub is
-  signal mag_sum : std_logic_vector(3 downto 0);
 begin
-  process(in1, in2)
+
+  comb : process(in1, in2)
+    variable signM, signK, signRes : std_logic;
+    variable magM, magK, magRes    : unsigned(2 downto 0);
+    variable tmp4                  : unsigned(3 downto 0);
   begin
-    -- default values
-    answer   <= (others => '0');
+    -- decode
+    signM := in1(3);               magM := unsigned(in1(2 downto 0));
+    signK := in2(3);               magK := unsigned(in2(2 downto 0));
+
+    -- defaults
     overflow <= '0';
+    signRes  := '0';
+    magRes   := (others => '0');
 
-    if (in1(3) = in2(3)) then
-      -- same sign: add magnitudes
-      mag_sum <= ('0' & in1(2 downto 0)) + ('0' & in2(2 downto 0));
-      answer   <= in1(3) & mag_sum(2 downto 0);
-      overflow <= mag_sum(3);
+    if signM = signK then
 
+      tmp4    := ('0' & magM) + ('0' & magK);
+      magRes  := tmp4(2 downto 0);
+      signRes := signM;
+      overflow <= std_logic(tmp4(3));
     else
-      -- opposite signs
-      if (in1(2 downto 0) = in2(2 downto 0)) then
-        -- equal magnitudes => +0
-        answer   <= "0000";
-        overflow <= '0';
-
-      elsif (in1(2 downto 0) > in2(2 downto 0)) then
-        -- |in1| > |in2|
-        answer   <= in1(3) & (in1(2 downto 0) - in2(2 downto 0));
-        overflow <= '0';
-
+     
+      if magM > magK then
+        magRes  := magM - magK;
+        signRes := signM;
+      elsif magK > magM then
+        magRes  := magK - magM;
+        signRes := signK;
       else
-        -- |in2| > |in1|
-        answer   <= in2(3) & (in2(2 downto 0) - in1(2 downto 0));
-        overflow <= '0';
+        magRes  := (others => '0');
+        signRes := '0'; 
       end if;
+      overflow <= '0';
     end if;
+
+    answer <= signRes & std_logic_vector(magRes);
   end process;
 end rtl;
